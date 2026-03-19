@@ -19,7 +19,7 @@ export default function LoginPage() {
         setError('');
         try {
             await login({ email, password });
-        } catch (err: any) {
+        } catch {
             setError('Invalid email or password. Please try again.');
         } finally {
             setIsLoading(false);
@@ -112,7 +112,7 @@ export default function LoginPage() {
 
                     <div className="mt-10 text-center">
                         <p className="text-sm text-gray-500 font-medium">
-                            Don't have an account? <Link href="/register" className="text-indigo-600 font-bold hover:underline">Create an account</Link>
+                            Don&apos;t have an account? <Link href="/register" className="text-indigo-600 font-bold hover:underline">Create an account</Link>
                         </p>
                     </div>
                 </div>

@@ -13,6 +13,7 @@ class TransactionBase(BaseModel):
     goal_id: Optional[UUID] = None
     user_id: Optional[UUID] = None
     description: Optional[str] = None
+    tags: Optional[str] = None
     sender_account_id: Optional[UUID] = None
     receiver_account_id: Optional[UUID] = None
 

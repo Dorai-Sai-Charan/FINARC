@@ -42,3 +42,40 @@ def read_summary(
         crud.account.seed_defaults(db, user_id=current_user.id)
         
     return analytics.get_detailed_summary(db, user_id=current_user.id)
+
+@router.get("/health-score", response_model=Dict[str, Any])
+def read_health_score(
+    db: Session = Depends(deps.get_db),
+    current_user: models.base.User = Depends(deps.get_current_active_user),
+) -> Any:
+    return analytics.get_health_score(db, user_id=current_user.id)
+
+@router.get("/net-worth-curve", response_model=List[Dict[str, Any]])
+def read_net_worth_curve(
+    db: Session = Depends(deps.get_db),
+    current_user: models.base.User = Depends(deps.get_current_active_user),
+) -> Any:
+    return analytics.get_net_worth_curve(db, user_id=current_user.id)
+
+@router.get("/daily-heatmap", response_model=List[Dict[str, Any]])
+def read_daily_heatmap(
+    db: Session = Depends(deps.get_db),
+    current_user: models.base.User = Depends(deps.get_current_active_user),
+) -> Any:
+    return analytics.get_daily_heatmap(db, user_id=current_user.id)
+
+@router.get("/comparison", response_model=Dict[str, Any])
+def read_comparison(
+    db: Session = Depends(deps.get_db),
+    current_user: models.base.User = Depends(deps.get_current_active_user),
+) -> Any:
+    return analytics.get_spending_comparison(db, user_id=current_user.id)
+
+@router.get("/goal-simulation", response_model=Dict[str, Any])
+def simulate_goal(
+    target_amount: float,
+    monthly_contribution: float,
+    current_amount: float = 0,
+) -> Any:
+    from app.services.goal_simulation import goal_simulation
+    return goal_simulation.simulate_goal_reach(target_amount, current_amount, monthly_contribution)

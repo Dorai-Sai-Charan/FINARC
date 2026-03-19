@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
+import axios from 'axios';
 import { useAuth } from '@/context/AuthContext';
 import Link from 'next/link';
 import { User, Mail, Phone, Lock, Eye, EyeOff, CreditCard, ArrowRight, UserCheck } from 'lucide-react';
@@ -94,8 +95,12 @@ export default function RegisterPage() {
                 preferred_name: formData.preferredName.trim() || undefined,
                 mobile_number: formData.mobileNumber.trim(),
             });
-        } catch (err: any) {
-            setServerError(err.response?.data?.detail || 'Registration failed. Email might be in use.');
+        } catch (err) {
+            if (axios.isAxiosError(err)) {
+                setServerError(err.response?.data?.detail || 'Registration failed. Email might be in use.');
+            } else {
+                setServerError('Registration failed. Email might be in use.');
+            }
         } finally {
             setIsLoading(false);
         }

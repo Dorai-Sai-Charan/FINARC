@@ -32,6 +32,7 @@ class BudgetBase(BaseModel):
     month: Optional[int] = None
     year: Optional[int] = None
     period: Optional[str] = "MONTHLY"
+    alert_threshold: Optional[condecimal(max_digits=5, decimal_places=2)] = 0.80
 
 class BudgetCreate(BudgetBase):
     category_id: UUID

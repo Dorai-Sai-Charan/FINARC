@@ -10,3 +10,6 @@ pydantic-settings
 pytest
 httpx
 slowapi
+pandas
+openpyxl
+reportlab

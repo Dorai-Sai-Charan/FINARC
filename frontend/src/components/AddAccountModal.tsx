@@ -1,20 +1,34 @@
 'use client';
 
 import React, { useState } from 'react';
-import { X, Plus, Landmark, Wallet, CreditCard, DollarSign } from 'lucide-react';
+import * as T from '@/types';
+import { X, Plus, Landmark, DollarSign } from 'lucide-react';
 import { accountsApi } from '@/lib/api';
 
 interface AddAccountModalProps {
     isOpen: boolean;
     onClose: () => void;
     onSuccess: () => void;
+    account?: T.Account | null;
 }
 
-export default function AddAccountModal({ isOpen, onClose, onSuccess }: AddAccountModalProps) {
+export default function AddAccountModal({ isOpen, onClose, onSuccess, account }: AddAccountModalProps) {
     const [name, setName] = useState('');
     const [balance, setBalance] = useState('0');
-    const [accountType, setAccountType] = useState('SAVINGS');
+    const [accountType, setAccountType] = useState<T.Account['account_type']>('SAVINGS');
     const [isSubmitting, setIsSubmitting] = useState(false);
+
+    React.useEffect(() => {
+        if (account) {
+            setName(account.name || '');
+            setBalance(account.balance?.toString() || '0');
+            setAccountType(account.account_type || 'SAVINGS');
+        } else {
+            setName('');
+            setBalance('0');
+            setAccountType('SAVINGS');
+        }
+    }, [account, isOpen]);
 
     if (!isOpen) return null;
 
@@ -22,15 +36,23 @@ export default function AddAccountModal({ isOpen, onClose, onSuccess }: AddAccou
         e.preventDefault();
         setIsSubmitting(true);
         try {
-            await accountsApi.create({
-                name,
-                balance: parseFloat(balance),
-                account_type: accountType
-            });
+            if (account) {
+                await accountsApi.update(account.id, {
+                    name,
+                    balance: parseFloat(balance),
+                    account_type: accountType
+                });
+            } else {
+                await accountsApi.create({
+                    name,
+                    balance: parseFloat(balance),
+                    account_type: accountType
+                });
+            }
             onSuccess();
             onClose();
         } catch (error) {
-            console.error('Failed to add account', error);
+            console.error('Failed to save account', error);
         } finally {
             setIsSubmitting(false);
         }
@@ -41,7 +63,7 @@ export default function AddAccountModal({ isOpen, onClose, onSuccess }: AddAccou
             <div className="w-full max-w-lg bg-white dark:bg-gray-900 rounded-[2.5rem] shadow-2xl border border-gray-100 dark:border-gray-800 overflow-hidden animate-in zoom-in-95 duration-300">
                 <div className="flex items-center justify-between p-8 border-b border-gray-50 dark:border-gray-800">
                     <div>
-                        <h2 className="text-2xl font-black text-gray-900 dark:text-white">New Account</h2>
+                        <h2 className="text-2xl font-black text-gray-900 dark:text-white">{account ? 'Edit Account' : 'New Account'}</h2>
                         <p className="text-xs font-bold text-gray-400 uppercase tracking-widest mt-1">Initialize financial source</p>
                     </div>
                     <button onClick={onClose} className="p-3 hover:bg-gray-50 dark:hover:bg-gray-800 text-gray-400 hover:text-gray-900 dark:hover:text-white rounded-2xl transition-all">
@@ -122,8 +144,8 @@ export default function AddAccountModal({ isOpen, onClose, onSuccess }: AddAccou
                                 <div className="w-6 h-6 border-2 border-white/30 border-t-white rounded-full animate-spin" />
                             ) : (
                                 <>
-                                    <Plus className="w-5 h-5 mr-2" />
-                                    Create Account
+                                    {account ? <Landmark className="w-5 h-5 mr-2" /> : <Plus className="w-5 h-5 mr-2" />}
+                                    {account ? 'Save Changes' : 'Create Account'}
                                 </>
                             )}
                         </button>

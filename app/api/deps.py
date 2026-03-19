@@ -47,3 +47,7 @@ def get_current_active_user(
     if not current_user.is_active:
         raise HTTPException(status_code=400, detail="Inactive user")
     return current_user
+
+from fastapi import File, UploadFile
+async def get_file_content(file: UploadFile = File(...)) -> bytes:
+    return await file.read()

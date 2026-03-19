@@ -4,9 +4,10 @@ import React, { useEffect, useState } from 'react';
 import DashboardLayout from '@/components/DashboardLayout';
 import AddAccountModal from '@/components/AddAccountModal';
 import { accountsApi } from '@/lib/api';
-import { Plus, CreditCard, Wallet, Landmark, Trash2, ArrowRight, MoreVertical } from 'lucide-react';
+import * as T from '@/types';
+import { LucideIcon, Plus, CreditCard, Wallet, Landmark, Trash2, ArrowRight, MoreVertical } from 'lucide-react';
 
-const typeConfig: any = {
+const typeConfig: Record<string, { icon: LucideIcon, color: string, gradient: string, label: string }> = {
     'SAVINGS': {
         icon: Landmark,
         color: 'indigo',
@@ -28,9 +29,12 @@ const typeConfig: any = {
 };
 
 export default function AccountsPage() {
-    const [accounts, setAccounts] = useState<any[]>([]);
+    const [accounts, setAccounts] = useState<T.Account[]>([]);
     const [loading, setLoading] = useState(true);
     const [isModalOpen, setIsModalOpen] = useState(false);
+    const [openMenuId, setOpenMenuId] = useState<string | null>(null);
+    const [editingAccount, setEditingAccount] = useState<T.Account | null>(null);
+    const menuRef = React.useRef<HTMLDivElement>(null);
 
     const fetchAccounts = async () => {
         setLoading(true);
@@ -44,11 +48,23 @@ export default function AccountsPage() {
         }
     };
 
+    const handleViewDetails = (acc: T.Account) => {
+        alert(`Account: ${acc.name}\nType: ${acc.account_type}\nBalance: $${Number(acc.balance).toLocaleString()}\nCurrency: ${acc.currency}`);
+        setOpenMenuId(null);
+    };
+
+    const handleEditAccount = (acc: T.Account) => {
+        setEditingAccount(acc);
+        setIsModalOpen(true);
+        setOpenMenuId(null);
+    };
+
     const handleDelete = async (id: string) => {
         if (!confirm('Are you sure you want to delete this account?')) return;
         try {
             await accountsApi.delete(id);
             fetchAccounts();
+            setOpenMenuId(null);
         } catch (error) {
             console.error('Failed to delete account', error);
         }
@@ -56,6 +72,14 @@ export default function AccountsPage() {
 
     useEffect(() => {
         fetchAccounts();
+
+        const handleClickOutside = (event: MouseEvent) => {
+            if (menuRef.current && !menuRef.current.contains(event.target as Node)) {
+                setOpenMenuId(null);
+            }
+        };
+        document.addEventListener('mousedown', handleClickOutside);
+        return () => document.removeEventListener('mousedown', handleClickOutside);
     }, []);
 
     return (
@@ -71,7 +95,7 @@ export default function AccountsPage() {
                 </div>
 
                 <button
-                    onClick={() => setIsModalOpen(true)}
+                    onClick={() => { setEditingAccount(null); setIsModalOpen(true); }}
                     className="flex items-center px-6 py-2.5 bg-indigo-600 text-white font-bold rounded-xl hover:bg-indigo-700 transition-all shadow-lg shadow-indigo-100 dark:shadow-none hover:scale-105 active:scale-95"
                 >
                     <Plus className="w-5 h-5 mr-2" />
@@ -81,8 +105,9 @@ export default function AccountsPage() {
 
             <AddAccountModal
                 isOpen={isModalOpen}
-                onClose={() => setIsModalOpen(false)}
+                onClose={() => { setIsModalOpen(false); setEditingAccount(null); }}
                 onSuccess={fetchAccounts}
+                account={editingAccount}
             />
 
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
@@ -100,16 +125,40 @@ export default function AccountsPage() {
                                     <div className={`p-4 rounded-2xl bg-${config.color}-50 dark:bg-${config.color}-900/20 text-${config.color}-600 dark:text-${config.color}-400 transition-transform group-hover:rotate-6`}>
                                         <Icon className="w-7 h-7" />
                                     </div>
-                                    <div className="flex items-center space-x-1">
-                                        <button className="p-2 text-gray-400 hover:text-indigo-600 hover:bg-indigo-50 dark:hover:bg-indigo-900/20 rounded-xl transition-all">
+                                    <div className="flex items-center space-x-1 relative" ref={openMenuId === acc.id ? menuRef : null}>
+                                        <button
+                                            onClick={() => setOpenMenuId(openMenuId === acc.id ? null : acc.id)}
+                                            className="p-2 text-gray-400 hover:text-indigo-600 hover:bg-indigo-50 dark:hover:bg-indigo-900/20 rounded-xl transition-all"
+                                        >
                                             <MoreVertical className="w-5 h-5" />
                                         </button>
-                                        <button
-                                            onClick={() => handleDelete(acc.id)}
-                                            className="p-2 text-gray-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-900/20 rounded-xl transition-all"
-                                        >
-                                            <Trash2 className="w-5 h-5" />
-                                        </button>
+
+                                        {openMenuId === acc.id && (
+                                            <div className="absolute top-full right-0 mt-2 w-48 bg-white dark:bg-gray-950 border border-gray-100 dark:border-gray-800 rounded-2xl shadow-2xl z-50 p-2 animate-in fade-in zoom-in-95 duration-200">
+                                                <button
+                                                    onClick={() => handleViewDetails(acc)}
+                                                    className="flex items-center w-full px-4 py-3 text-[10px] font-black uppercase tracking-widest text-gray-600 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-900 rounded-xl transition-all"
+                                                >
+                                                    <Landmark className="w-4 h-4 mr-3 text-indigo-500" />
+                                                    View Details
+                                                </button>
+                                                <button
+                                                    onClick={() => handleEditAccount(acc)}
+                                                    className="flex items-center w-full px-4 py-3 text-[10px] font-black uppercase tracking-widest text-gray-600 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-900 rounded-xl transition-all"
+                                                >
+                                                    <Plus className="w-4 h-4 mr-3 text-emerald-500" />
+                                                    Edit Account
+                                                </button>
+                                                <div className="h-px bg-gray-50 dark:bg-gray-900 my-1 mx-2" />
+                                                <button
+                                                    onClick={() => handleDelete(acc.id)}
+                                                    className="flex items-center w-full px-4 py-3 text-[10px] font-black uppercase tracking-widest text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-900/10 rounded-xl transition-all"
+                                                >
+                                                    <Trash2 className="w-4 h-4 mr-3" />
+                                                    Terminate
+                                                </button>
+                                            </div>
+                                        )}
                                     </div>
                                 </div>
 
@@ -132,7 +181,12 @@ export default function AccountsPage() {
                                     <span className="inline-flex items-center px-3 py-1 rounded-full bg-emerald-50 text-emerald-600 dark:bg-emerald-900/20 dark:text-emerald-400 text-[10px] font-black uppercase tracking-wider">
                                         Active Status
                                     </span>
-                                    <ArrowRight className="w-5 h-5 text-gray-300 group-hover:text-indigo-600 group-hover:translate-x-1 transition-all" />
+                                    <button
+                                        onClick={() => handleViewDetails(acc)}
+                                        className="p-2 hover:bg-indigo-50 dark:hover:bg-indigo-900/20 rounded-xl transition-all group-hover:translate-x-1"
+                                    >
+                                        <ArrowRight className="w-5 h-5 text-gray-300 group-hover:text-indigo-600 transition-all" />
+                                    </button>
                                 </div>
                             </div>
                         );

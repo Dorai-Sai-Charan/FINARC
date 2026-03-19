@@ -17,7 +17,8 @@ class CRUDTransaction():
         end_date: Optional[datetime] = None,
         category_id: Optional[UUID] = None,
         account_id: Optional[UUID] = None,
-        type: Optional[str] = None
+        type: Optional[str] = None,
+        tags: Optional[str] = None
     ) -> List[Transaction]:
         query = db.query(Transaction).filter(Transaction.user_id == user_id)
         
@@ -33,11 +34,13 @@ class CRUDTransaction():
             query = query.filter(Transaction.created_at <= end_date)
         if category_id:
             query = query.filter(Transaction.category_id == category_id)
-        if account_id:
             query = query.filter(
                 (Transaction.sender_account_id == account_id) | 
                 (Transaction.receiver_account_id == account_id)
             )
+        if tags:
+            # Simple keyword search in tags string
+            query = query.filter(Transaction.tags.ilike(f"%{tags}%"))
             
         return (
             query.order_by(Transaction.created_at.desc())
@@ -83,6 +86,25 @@ class CRUDTransaction():
             ).first()
             if budget:
                 budget.current_spent += db_obj.amount
+                
+                # Check for alert threshold
+                if budget.current_spent >= budget.amount * budget.alert_threshold:
+                    from app.models.base import Insight, InsightType
+                    # Check if alert already sent this month for this category
+                    existing_alert = db.query(Insight).filter(
+                        Insight.user_id == user_id,
+                        Insight.type == InsightType.ALERT,
+                        Insight.title.ilike(f"%Budget Alert: {budget.category.name}%"),
+                        Insight.created_at >= datetime(now.year, now.month, 1)
+                    ).first()
+                    
+                    if not existing_alert:
+                        db.add(Insight(
+                            user_id=user_id,
+                            title=f"Budget Alert: {budget.category.name}",
+                            description=f"You've exceeded {int(budget.alert_threshold * 100)}% of your budget for {budget.category.name}. Current spend: ${budget.current_spent}",
+                            type=InsightType.ALERT
+                        ))
 
         # 3. Update Goals if linked
         if db_obj.goal_id:

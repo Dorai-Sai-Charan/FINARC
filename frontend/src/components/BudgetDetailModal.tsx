@@ -4,14 +4,16 @@ import React, { useEffect, useState } from 'react';
 import { X, ArrowUpRight, Search, PieChart } from 'lucide-react';
 import { transactionsApi } from '@/lib/api';
 
+import * as T from '@/types';
+
 interface BudgetDetailModalProps {
     isOpen: boolean;
     onClose: () => void;
-    budget: any;
+    budget: T.Budget;
 }
 
 export default function BudgetDetailModal({ isOpen, onClose, budget }: BudgetDetailModalProps) {
-    const [transactions, setTransactions] = useState<any[]>([]);
+    const [transactions, setTransactions] = useState<T.Transaction[]>([]);
     const [loading, setLoading] = useState(false);
 
     useEffect(() => {
