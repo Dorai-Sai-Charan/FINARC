@@ -41,6 +41,8 @@ class User(Base):
     recurring_transactions = relationship("RecurringTransaction", back_populates="owner", cascade="all, delete-orphan")
     insights = relationship("Insight", back_populates="owner", cascade="all, delete-orphan")
     audit_logs = relationship("AuditLog", back_populates="owner", cascade="all, delete-orphan")
+    subscriptions = relationship("Subscription", back_populates="owner", cascade="all, delete-orphan")
+    sip_investments = relationship("SIPInvestment", back_populates="owner", cascade="all, delete-orphan")
 
 class Account(Base):
     __tablename__ = "accounts"
@@ -81,6 +83,7 @@ class Transaction(Base):
     category_id = Column(UUID(as_uuid=True), ForeignKey("categories.id"), nullable=True)
     goal_id = Column(UUID(as_uuid=True), ForeignKey("goals.id"), nullable=True)
     description = Column(Text, nullable=True)
+    tags = Column(String, nullable=True) # Comma separated tags for now
     created_at = Column(DateTime(timezone=True), server_default=func.now())
 
     user = relationship("User")
@@ -100,6 +103,7 @@ class Budget(Base):
     month = Column(Numeric, nullable=True) # 1-12
     year = Column(Numeric, nullable=True)
     period = Column(String, default="MONTHLY") # e.g., 'MONTHLY', 'YEARLY'
+    alert_threshold = Column(Numeric(precision=5, scale=2), default=0.80)
     created_at = Column(DateTime(timezone=True), server_default=func.now())
 
     owner = relationship("User", back_populates="budgets")
@@ -171,3 +175,33 @@ class AuditLog(Base):
     timestamp = Column(DateTime(timezone=True), server_default=func.now())
 
     owner = relationship("User", back_populates="audit_logs")
+
+
+class Subscription(Base):
+    __tablename__ = "subscriptions"
+
+    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    user_id = Column(UUID(as_uuid=True), ForeignKey("users.id"), nullable=False)
+    name = Column(String, nullable=False)
+    amount = Column(Numeric(precision=20, scale=2), nullable=False)
+    billing_cycle = Column(String, default="MONTHLY") # MONTHLY, YEARLY
+    next_billing_date = Column(DateTime(timezone=True), nullable=False)
+    is_active = Column(Boolean, default=True)
+    created_at = Column(DateTime(timezone=True), server_default=func.now())
+
+    owner = relationship("User", back_populates="subscriptions")
+
+
+class SIPInvestment(Base):
+    __tablename__ = "sip_investments"
+
+    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    user_id = Column(UUID(as_uuid=True), ForeignKey("users.id"), nullable=False)
+    investment_name = Column(String, nullable=False)
+    monthly_amount = Column(Numeric(precision=20, scale=2), nullable=False)
+    start_date = Column(DateTime(timezone=True), nullable=False)
+    current_valuation = Column(Numeric(precision=20, scale=2), default=0.0)
+    is_active = Column(Boolean, default=True)
+    created_at = Column(DateTime(timezone=True), server_default=func.now())
+
+    owner = relationship("User", back_populates="sip_investments")

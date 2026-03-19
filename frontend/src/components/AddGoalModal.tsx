@@ -25,7 +25,7 @@ export default function AddGoalModal({ isOpen, onClose, onSuccess }: AddGoalModa
             await financeApi.createGoal({
                 name,
                 target_amount: parseFloat(targetAmount),
-                deadline: deadline || null
+                deadline: deadline || undefined
             });
             onSuccess();
             onClose();

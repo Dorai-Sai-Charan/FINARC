@@ -9,11 +9,13 @@ class CRUDCategory():
         return db.query(Category).filter(Category.id == id).first()
 
     def get_multi_by_user(
-        self, db: Session, *, user_id: UUID, skip: int = 0, limit: int = 100
+        self, db: Session, *, user_id: UUID, skip: int = 0, limit: int = 100, search: Optional[str] = None
     ) -> List[Category]:
+        query = db.query(Category).filter(Category.user_id == user_id)
+        if search:
+            query = query.filter(Category.name.ilike(f"%{search}%"))
         return (
-            db.query(Category)
-            .filter(Category.user_id == user_id)
+            query
             .offset(skip)
             .limit(limit)
             .all()

@@ -3,11 +3,12 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { authApi } from '@/lib/api';
+import * as T from '@/types';
 
 interface AuthContextType {
-    user: any;
-    login: (data: any) => Promise<void>;
-    register: (data: any) => Promise<void>;
+    user: T.User | null;
+    login: (data: T.LoginData) => Promise<void>;
+    register: (data: T.RegisterData) => Promise<void>;
     logout: () => void;
     loading: boolean;
 }
@@ -15,7 +16,7 @@ interface AuthContextType {
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-    const [user, setUser] = useState<any>(null);
+    const [user, setUser] = useState<T.User | null>(null);
     const [loading, setLoading] = useState(true);
     const router = useRouter();
 
@@ -36,7 +37,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         fetchUser();
     }, []);
 
-    const login = async (data: any) => {
+    const login = async (data: T.LoginData) => {
         try {
             const response = await authApi.login(data);
             const { access_token } = response.data;
@@ -50,7 +51,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         }
     };
 
-    const register = async (data: any) => {
+    const register = async (data: T.RegisterData) => {
         try {
             await authApi.register(data);
             router.push('/login');

@@ -21,6 +21,7 @@ def read_transactions(
     category_id: Optional[UUID] = None,
     account_id: Optional[UUID] = None,
     type: Optional[str] = None,
+    tags: Optional[str] = None,
     current_user: models.base.User = Depends(deps.get_current_active_user),
 ) -> Any:
     """
@@ -37,9 +38,42 @@ def read_transactions(
         end_date=end_date,
         category_id=category_id,
         account_id=account_id,
-        type=type
+        type=type,
+        tags=tags
     )
     return transactions
+
+@router.post("/import")
+async def import_statement(
+    *,
+    db: Session = Depends(deps.get_db),
+    file: bytes = Depends(deps.get_file_content), # Custom dep or similar
+    file_type: str = "csv",
+    account_id: UUID,
+    current_user: models.base.User = Depends(deps.get_current_active_user),
+) -> Any:
+    """
+    Import transactions from a CSV or Excel statement.
+    """
+    from app.services.statement_import_service import statement_import_service
+    # Verify account exists
+    account = crud.account.get(db, id=account_id)
+    if not account or account.user_id != current_user.id:
+        raise HTTPException(status_code=400, detail="Invalid account")
+
+    transactions_data = statement_import_service.parse_statement(file, file_type)
+    imported_transactions = []
+    for data in transactions_data:
+        # Map to TransactionCreate
+        trans_in = schemas.transaction.TransactionCreate(
+            **data,
+            sender_account_id=account_id if data["type"] == models.base.TransactionType.WITHDRAW else None,
+            receiver_account_id=account_id if data["type"] == models.base.TransactionType.DEPOSIT else None
+        )
+        trans = crud.transaction.create(db, obj_in=trans_in, user_id=current_user.id)
+        imported_transactions.append(trans)
+        
+    return {"status": "success", "count": len(imported_transactions)}
 
 @router.post("/", response_model=schemas.transaction.Transaction)
 def create_transaction(

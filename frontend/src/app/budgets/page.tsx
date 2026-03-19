@@ -5,14 +5,15 @@ import DashboardLayout from '@/components/DashboardLayout';
 import AddBudgetModal from '@/components/AddBudgetModal';
 import BudgetDetailModal from '@/components/BudgetDetailModal';
 import { financeApi } from '@/lib/api';
+import * as T from '@/types';
 import { Plus, PieChart, TrendingUp, ArrowRight, Trash2 } from 'lucide-react';
 
 export default function BudgetsPage() {
-    const [budgets, setBudgets] = useState<any[]>([]);
-    const [categories, setCategories] = useState<any[]>([]);
+    const [budgets, setBudgets] = useState<T.Budget[]>([]);
+    const [categories, setCategories] = useState<T.Category[]>([]);
     const [loading, setLoading] = useState(true);
     const [isModalOpen, setIsModalOpen] = useState(false);
-    const [selectedBudget, setSelectedBudget] = useState<any>(null);
+    const [selectedBudget, setSelectedBudget] = useState<T.Budget | null>(null);
     const [isDetailModalOpen, setIsDetailModalOpen] = useState(false);
 
     const fetchData = async () => {
@@ -46,7 +47,7 @@ export default function BudgetsPage() {
         }
     };
 
-    const handleViewDetails = (budget: any) => {
+    const handleViewDetails = (budget: T.Budget) => {
         setSelectedBudget(budget);
         setIsDetailModalOpen(true);
     };
@@ -79,11 +80,13 @@ export default function BudgetsPage() {
                 onSuccess={fetchData}
             />
 
-            <BudgetDetailModal
-                isOpen={isDetailModalOpen}
-                onClose={() => setIsDetailModalOpen(false)}
-                budget={selectedBudget}
-            />
+            {selectedBudget && (
+                <BudgetDetailModal
+                    isOpen={isDetailModalOpen}
+                    onClose={() => setIsDetailModalOpen(false)}
+                    budget={selectedBudget}
+                />
+            )}
 
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-2 gap-10">
                 {loading ? (

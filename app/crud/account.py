@@ -9,11 +9,13 @@ class CRUDAccount():
         return db.query(Account).filter(Account.id == id).first()
 
     def get_multi_by_owner(
-        self, db: Session, *, user_id: UUID, skip: int = 0, limit: int = 100
+        self, db: Session, *, user_id: UUID, skip: int = 0, limit: int = 100, search: Optional[str] = None
     ) -> List[Account]:
+        query = db.query(Account).filter(Account.user_id == user_id)
+        if search:
+            query = query.filter(Account.name.ilike(f"%{search}%"))
         return (
-            db.query(Account)
-            .filter(Account.user_id == user_id)
+            query
             .offset(skip)
             .limit(limit)
             .all()
@@ -44,8 +46,9 @@ class CRUDAccount():
 
     def remove(self, db: Session, *, id: UUID) -> Account:
         obj = db.query(Account).get(id)
-        db.delete(obj)
-        db.commit()
+        if obj:
+            db.delete(obj)
+            db.commit()
         return obj
 
     def seed_defaults(self, db: Session, *, user_id: UUID) -> None:

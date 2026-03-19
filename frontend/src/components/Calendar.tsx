@@ -41,15 +41,15 @@ export default function Calendar({ onDateSelect, activeDates = [] }: CalendarPro
                     setSelectedDate(date);
                     onDateSelect?.(date);
                 }}
-                className={`relative h-10 w-10 flex items-center justify-center rounded-xl text-xs font-bold transition-all hover:scale-110 active:scale-90
-                    ${isSelected ? 'bg-indigo-600 text-white shadow-lg shadow-indigo-200' :
-                        isToday ? 'bg-indigo-50 text-indigo-600 border border-indigo-100' :
-                            'text-gray-600 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-gray-800'}
+                className={`relative h-11 w-11 flex items-center justify-center rounded-2xl text-[11px] font-black transition-all hover:scale-110 active:scale-90
+                    ${isSelected ? 'bg-indigo-600 text-white shadow-xl shadow-indigo-200 dark:shadow-none z-10' :
+                        isToday ? 'bg-indigo-50 text-indigo-600 border border-indigo-100 dark:bg-indigo-900/20 dark:border-indigo-900/30' :
+                            'text-gray-600 dark:text-gray-400 hover:bg-white dark:hover:bg-gray-900 hover:shadow-lg hover:shadow-gray-200/50 dark:hover:shadow-none'}
                 `}
             >
                 {d}
                 {isActive && !isSelected && (
-                    <span className="absolute bottom-1.5 w-1 h-1 bg-indigo-400 rounded-full" />
+                    <span className="absolute bottom-2.5 w-1.5 h-1.5 bg-indigo-500 rounded-full shadow-[0_0_8px_rgba(99,102,241,0.6)]" />
                 )}
             </button>
         );
@@ -76,14 +76,14 @@ export default function Calendar({ onDateSelect, activeDates = [] }: CalendarPro
                     </button>
                 </div>
             </div>
-            <div className="grid grid-cols-7 gap-1 mb-2">
-                {['S', 'M', 'T', 'W', 'T', 'F', 'S'].map(day => (
-                    <div key={day} className="h-8 w-10 flex items-center justify-center text-[10px] font-black text-gray-300 dark:text-gray-600 uppercase">
+            <div className="grid grid-cols-7 gap-1 mb-4 bg-gray-50/50 dark:bg-gray-900/50 p-1 rounded-2xl">
+                {['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map(day => (
+                    <div key={day} className="h-8 w-11 flex items-center justify-center text-[8px] font-black text-gray-400 dark:text-gray-500 uppercase tracking-widest">
                         {day}
                     </div>
                 ))}
             </div>
-            <div className="grid grid-cols-7 gap-1">
+            <div className="grid grid-cols-7 gap-1.5 p-1">
                 {days}
             </div>
         </div>

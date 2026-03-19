@@ -5,10 +5,13 @@ import DashboardLayout from '@/components/DashboardLayout';
 import StatCard from '@/components/StatCard';
 import CalendarComponent from '@/components/Calendar';
 import ReportSummaryModal from '@/components/ReportSummaryModal';
+import HealthScoreWidget from '@/components/HealthScoreWidget';
+import SpendingHeatmap from '@/components/SpendingHeatmap';
 import { useAuth } from '@/context/AuthContext';
 import { analyticsApi, notificationsApi, transactionsApi } from '@/lib/api';
+import * as T from '@/types';
 import {
-    Wallet, TrendingUp, TrendingDown, Landmark, ArrowUpRight, Search,
+    TrendingUp, TrendingDown, Landmark, ArrowUpRight, Search,
     Bell, AlertCircle, Clock, CheckCircle2
 } from 'lucide-react';
 import {
@@ -28,28 +31,48 @@ const COLORS = ['#6366f1', '#10b981', '#f59e0b', '#ef4444', '#8b5cf6', '#ec4899'
 
 export default function DashboardPage() {
     const { user } = useAuth();
-    const [summary, setSummary] = useState<any>({ income: 0, expense: 0 });
-    const [spendingData, setSpendingData] = useState<any[]>([]);
-    const [categoryData, setCategoryData] = useState<any[]>([]);
-    const [notifications, setNotifications] = useState<any[]>([]);
-    const [recentForDate, setRecentForDate] = useState<any[]>([]);
+    const [summary, setSummary] = useState<T.AnalyticsSummary>({
+        total_balance: 0,
+        monthly_income: 0,
+        monthly_expense: 0,
+        savings_progress: 0
+    });
+    const [healthScore, setHealthScore] = useState<T.HealthScore | null>(null);
+    const [netWorthData, setNetWorthData] = useState<T.NetWorthPoint[]>([]);
+    const [heatmapData, setHeatmapData] = useState<T.HeatmapPoint[]>([]);
+    const [comparisonData, setComparisonData] = useState<T.ComparisonData | undefined>(undefined);
+    const [simulationData, setSimulationData] = useState<T.GoalSimulation | undefined>(undefined);
+    const [spendingData, setSpendingData] = useState<{ month: string; amount: number }[]>([]);
+    const [categoryData, setCategoryData] = useState<{ category: string; amount: number }[]>([]);
+    const [notifications, setNotifications] = useState<T.Notification[]>([]);
+    const [recentForDate, setRecentForDate] = useState<T.Transaction[]>([]);
     const [selectedDate, setSelectedDate] = useState<Date | null>(null);
     const [isLoading, setIsLoading] = useState(true);
     const [isReportModalOpen, setIsReportModalOpen] = useState(false);
 
     const fetchData = async () => {
         try {
-            const [sumRes, spendRes, catRes, notifRes] = await Promise.all([
+            const [sumRes, healthRes, netWorthRes, heatmapRes, compRes, simRes, spendRes, catRes, notifRes] = await Promise.all([
                 analyticsApi.summary(),
+                analyticsApi.healthScore(),
+                analyticsApi.netWorthCurve(),
+                analyticsApi.dailyHeatmap(),
+                analyticsApi.comparison(),
+                analyticsApi.goalSimulation({ target_amount: 1000000, monthly_contribution: 5000 }),
                 analyticsApi.spending(),
                 analyticsApi.categories(),
                 notificationsApi.list()
             ]);
             setSummary(sumRes.data);
+            setHealthScore(healthRes.data);
+            setNetWorthData(netWorthRes.data);
+            setHeatmapData(heatmapRes.data);
+            setComparisonData(compRes.data);
+            setSimulationData(simRes.data);
             setSpendingData(spendRes.data);
             setCategoryData(catRes.data);
             setNotifications(notifRes.data || []);
-        } catch (error: any) {
+        } catch (error) {
             console.error('Failed to fetch dashboard data', error);
         } finally {
             setIsLoading(false);
@@ -85,19 +108,30 @@ export default function DashboardPage() {
     const markAsRead = async (id: string) => {
         try {
             await notificationsApi.markAsRead(id);
-            setNotifications(prev => prev.map((n: any) => n.id === id ? { ...n, is_read: true } : n));
+            setNotifications(prev => prev.map((n) => n.id === id ? { ...n, is_read: true } : n));
         } catch (error) {
             console.error('Failed to mark notification as read', error);
         }
     };
 
-    const CustomTooltip = ({ active, payload, label }: any) => {
+    interface CustomTooltipProps {
+        active?: boolean;
+        payload?: {
+            value: number | string;
+            payload: Record<string, unknown>;
+            color?: string;
+            fill?: string;
+        }[];
+        label?: string;
+    }
+
+    const CustomTooltip = ({ active, payload, label }: CustomTooltipProps) => {
         if (active && payload && payload.length) {
             return (
                 <div className="bg-white dark:bg-gray-800 p-4 border border-gray-100 dark:border-gray-700 shadow-xl rounded-2xl animate-in fade-in zoom-in duration-200">
                     <p className="text-xs font-bold text-gray-400 uppercase tracking-widest mb-1">{label}</p>
                     <p className="text-lg font-black text-indigo-600 dark:text-indigo-400">
-                        ${payload[0].value.toLocaleString(undefined, { minimumFractionDigits: 2 })}
+                        ${Number(payload[0]?.value).toLocaleString(undefined, { minimumFractionDigits: 2 })}
                     </p>
                 </div>
             );
@@ -123,7 +157,13 @@ export default function DashboardPage() {
             <ReportSummaryModal
                 isOpen={isReportModalOpen}
                 onClose={() => setIsReportModalOpen(false)}
-                data={{ summary, spending: spendingData, categories: categoryData }}
+                data={{
+                    summary,
+                    spending: spendingData,
+                    categories: categoryData,
+                    comparison: comparisonData,
+                    simulation: simulationData
+                }}
             />
 
             <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-10">
@@ -147,76 +187,68 @@ export default function DashboardPage() {
                 </div>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-10">
-                <StatCard
-                    title="Liquid Wealth"
-                    value={`$${Number(summary.total_balance || 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}`}
-                    icon={Landmark}
-                    colorScheme="indigo"
-                    trend="+12.5%"
-                    trendUp={true}
-                />
-                <StatCard
-                    title="Total Revenue"
-                    value={`$${Number(summary.monthly_income || 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}`}
-                    icon={TrendingUp}
-                    trend="Income"
-                    trendUp={true}
-                    colorScheme="green"
-                />
-                <StatCard
-                    title="Total Spending"
-                    value={`$${Number(summary.monthly_expense || 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}`}
-                    icon={TrendingDown}
-                    trend="Expense"
-                    trendUp={false}
-                    colorScheme="red"
-                />
-                <StatCard
-                    title="Efficiency"
-                    value={`${summary.savings_progress || 0}%`}
-                    icon={Wallet}
-                    trend="Savings rate"
-                    trendUp={true}
-                    colorScheme="orange"
-                />
-            </div>
-
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 mb-10">
-                <div className="lg:col-span-8 space-y-8">
-                    <div className="premium-card p-10">
+                <div className="lg:col-span-4 h-full">
+                    {healthScore && (
+                        <HealthScoreWidget
+                            score={healthScore.score}
+                            breakdown={healthScore.breakdown}
+                        />
+                    )}
+                </div>
+
+                <div className="lg:col-span-8 grid grid-cols-1 md:grid-cols-3 gap-6">
+                    <StatCard
+                        title="Liquid Wealth"
+                        value={`$${Number(summary.total_balance || 0).toLocaleString(undefined, { minimumFractionDigits: 0 })}`}
+                        icon={Landmark}
+                        colorScheme="indigo"
+                        trend="+12.5%"
+                        trendUp={true}
+                    />
+                    <StatCard
+                        title="Revenue"
+                        value={`$${Number(summary.monthly_income || 0).toLocaleString(undefined, { minimumFractionDigits: 0 })}`}
+                        icon={TrendingUp}
+                        trend="Income"
+                        trendUp={true}
+                        colorScheme="green"
+                    />
+                    <StatCard
+                        title="Spending"
+                        value={`$${Number(summary.monthly_expense || 0).toLocaleString(undefined, { minimumFractionDigits: 0 })}`}
+                        icon={TrendingDown}
+                        trend="Expense"
+                        trendUp={false}
+                        colorScheme="red"
+                    />
+                    <div className="md:col-span-3 premium-card p-10">
                         <div className="flex items-center justify-between mb-10">
                             <div>
-                                <h3 className="text-2xl font-black text-gray-900 dark:text-white uppercase tracking-tight">Flow Dynamics</h3>
-                                <p className="text-[10px] font-black text-gray-400 uppercase tracking-[0.3em] mt-1">Quaternary Liquidity Analysis</p>
-                            </div>
-                            <div className="flex items-center space-x-4">
-                                <div className="flex items-center">
-                                    <span className="w-2 h-2 rounded-full bg-indigo-600 mr-2" />
-                                    <span className="text-[10px] font-black text-gray-500 uppercase tracking-widest">Expenditure</span>
-                                </div>
+                                <h3 className="text-2xl font-black text-gray-900 dark:text-white uppercase tracking-tight">Net Worth Curve</h3>
+                                <p className="text-[10px] font-black text-gray-400 uppercase tracking-[0.3em] mt-1">Growth progression trajectory</p>
                             </div>
                         </div>
 
-                        <div className="h-[400px] w-full">
+                        <div className="h-[250px] w-full">
                             <ResponsiveContainer width="100%" height="100%">
-                                <AreaChart data={spendingData}>
+                                <AreaChart data={netWorthData}>
                                     <defs>
-                                        <linearGradient id="colorAmount" x1="0" y1="0" x2="0" y2="1">
-                                            <stop offset="5%" stopColor="#6366f1" stopOpacity={0.2} />
-                                            <stop offset="95%" stopColor="#6366f1" stopOpacity={0} />
+                                        <linearGradient id="colorNetWorth" x1="0" y1="0" x2="0" y2="1">
+                                            <stop offset="5%" stopColor="#8b5cf6" stopOpacity={0.2} />
+                                            <stop offset="95%" stopColor="#8b5cf6" stopOpacity={0} />
                                         </linearGradient>
                                     </defs>
                                     <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e2e8f0" />
                                     <XAxis
-                                        dataKey="month"
+                                        dataKey="date"
                                         stroke="#94a3b8"
                                         fontSize={10}
                                         fontWeight={900}
                                         tickLine={false}
                                         axisLine={false}
                                         dy={15}
-                                        tickFormatter={(val) => val ? val.substring(0, 3).toUpperCase() : ''}
+                                        tickFormatter={(val) => new Date(val).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}
                                     />
                                     <YAxis
                                         stroke="#94a3b8"
@@ -229,17 +261,23 @@ export default function DashboardPage() {
                                     <Tooltip content={<CustomTooltip />} />
                                     <Area
                                         type="monotone"
-                                        dataKey="amount"
-                                        stroke="#6366f1"
+                                        dataKey="balance"
+                                        stroke="#8b5cf6"
                                         strokeWidth={5}
                                         fillOpacity={1}
-                                        fill="url(#colorAmount)"
+                                        fill="url(#colorNetWorth)"
                                         animationDuration={2000}
                                     />
                                 </AreaChart>
                             </ResponsiveContainer>
                         </div>
                     </div>
+                </div>
+            </div>
+
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 mb-10">
+                <div className="lg:col-span-8 space-y-8">
+                    <SpendingHeatmap data={heatmapData} />
 
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
                         <div className="premium-card p-8">
@@ -268,7 +306,7 @@ export default function DashboardPage() {
                                 <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 text-center pointer-events-none">
                                     <p className="text-[10px] font-black text-gray-400 uppercase tracking-widest leading-none">Total</p>
                                     <p className="text-2xl font-black text-gray-900 dark:text-white mt-1">
-                                        ${categoryData.reduce((acc: number, curr: any) => acc + curr.amount, 0).toLocaleString(undefined, { maximumFractionDigits: 0 })}
+                                        ${categoryData.reduce((acc: number, curr: { amount: number }) => acc + curr.amount, 0).toLocaleString(undefined, { maximumFractionDigits: 0 })}
                                     </p>
                                 </div>
                             </div>
@@ -283,7 +321,7 @@ export default function DashboardPage() {
                             </div>
                             <div className="flex-1 space-y-4 overflow-y-auto no-scrollbar max-h-[250px]">
                                 {notifications.length > 0 ? (
-                                    notifications.map((n: any) => (
+                                    notifications.map((n: T.Notification) => (
                                         <div key={n.id} className={`flex items-start p-3 rounded-2xl border transition-all ${n.is_read ? 'bg-gray-50/50 dark:bg-gray-800/20 border-transparent opacity-60' : 'bg-white dark:bg-gray-900 border-indigo-50 dark:border-indigo-900/40 shadow-sm'}`}>
                                             <div className={`p-2 rounded-xl mr-3 ${n.type === 'ALERT' ? 'bg-rose-50 text-rose-600' : 'bg-indigo-50 text-indigo-600'}`}>
                                                 {n.type === 'ALERT' ? <AlertCircle className="w-4 h-4" /> : <Clock className="w-4 h-4" />}
@@ -311,7 +349,7 @@ export default function DashboardPage() {
                 <div className="lg:col-span-4 space-y-8">
                     <CalendarComponent
                         onDateSelect={handleDateSelect}
-                        activeDates={spendingData.map((d: any) => d.month)}
+                        activeDates={spendingData.map((d: { month: string }) => d.month)}
                     />
 
                     <div className="premium-card p-8 min-h-[400px]">
@@ -326,7 +364,7 @@ export default function DashboardPage() {
 
                         <div className="space-y-6">
                             {recentForDate.length > 0 ? (
-                                recentForDate.map((t: any) => (
+                                recentForDate.map((t: T.Transaction) => (
                                     <div key={t.id} className="flex items-center justify-between group">
                                         <div className="flex items-center">
                                             <div className={`p-3 rounded-2xl mr-4 group-hover:scale-110 transition-transform ${t.type === 'DEPOSIT' ? 'bg-emerald-50 text-emerald-600' : 'bg-rose-50 text-rose-600'}`}>

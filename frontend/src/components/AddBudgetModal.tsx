@@ -1,13 +1,14 @@
 'use client';
 
 import React, { useState } from 'react';
+import * as T from '@/types';
 import { X, Plus, PieChart, DollarSign, Calendar } from 'lucide-react';
 import { financeApi } from '@/lib/api';
 
 interface AddBudgetModalProps {
     isOpen: boolean;
     onClose: () => void;
-    categories: any[];
+    categories: T.Category[];
     onSuccess: () => void;
 }
 

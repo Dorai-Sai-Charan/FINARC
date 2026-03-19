@@ -4,10 +4,11 @@ import React, { useEffect, useState } from 'react';
 import DashboardLayout from '@/components/DashboardLayout';
 import AddGoalModal from '@/components/AddGoalModal';
 import { financeApi } from '@/lib/api';
-import { Plus, Target, CheckCircle, Calendar, ArrowRight, Sparkles } from 'lucide-react';
+import * as T from '@/types';
+import { Plus, Target, CheckCircle, Calendar, Sparkles, Trash2 } from 'lucide-react';
 
 export default function GoalsPage() {
-    const [goals, setGoals] = useState<any[]>([]);
+    const [goals, setGoals] = useState<T.Goal[]>([]);
     const [loading, setLoading] = useState(true);
     const [isModalOpen, setIsModalOpen] = useState(false);
 
@@ -20,6 +21,17 @@ export default function GoalsPage() {
             console.error('Failed to fetch goals', error);
         } finally {
             setLoading(false);
+        }
+    };
+
+    const handleDelete = async (id: string) => {
+        if (window.confirm('Are you sure you want to terminate this financial objective?')) {
+            try {
+                await financeApi.deleteGoal(id);
+                fetchGoals();
+            } catch (error) {
+                console.error('Failed to delete goal', error);
+            }
         }
     };
 
@@ -77,11 +89,17 @@ export default function GoalsPage() {
                                         }`}>
                                         <Target className="w-7 h-7" />
                                     </div>
-                                    <div className="text-right">
+                                    <div className="flex flex-col items-end space-y-2">
                                         <span className={`inline-flex items-center px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-wider ${isReached ? 'bg-emerald-50 text-emerald-600 dark:bg-emerald-900/20' : 'bg-amber-50 text-amber-600 dark:bg-amber-900/20'
                                             }`}>
                                             {isReached ? 'Completed' : 'Accelerating'}
                                         </span>
+                                        <button
+                                            onClick={() => handleDelete(g.id)}
+                                            className="p-2 text-gray-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-900/20 rounded-xl transition-all opacity-0 group-hover:opacity-100"
+                                        >
+                                            <Trash2 className="w-4 h-4" />
+                                        </button>
                                     </div>
                                 </div>
 

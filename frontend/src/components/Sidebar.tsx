@@ -13,8 +13,8 @@ import {
     TrendingUp,
     ChevronLeft,
     ChevronRight,
-    CreditCard,
-    Zap
+    Zap,
+    Briefcase
 } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 
@@ -24,6 +24,7 @@ const menuItems = [
     { name: 'Accounts', icon: Wallet, href: '/accounts' },
     { name: 'Budgets', icon: PieChart, href: '/budgets' },
     { name: 'Goals', icon: Target, href: '/goals' },
+    { name: 'Investments', icon: Briefcase, href: '/investments' },
     { name: 'Analytics', icon: TrendingUp, href: '/analytics' },
 ];
 

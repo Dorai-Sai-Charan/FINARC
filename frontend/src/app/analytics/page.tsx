@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState } from 'react';
 import DashboardLayout from '@/components/DashboardLayout';
+import * as T from '@/types';
 import { analyticsApi } from '@/lib/api';
 import {
     BarChart,
@@ -15,16 +16,27 @@ import {
     Area,
     Cell
 } from 'recharts';
-import { TrendingUp, BarChart3, Binary, ArrowUpRight, ArrowDownRight, Activity } from 'lucide-react';
+import { TrendingUp, BarChart3, Binary, ArrowUpRight, Activity } from 'lucide-react';
 
-const CustomTooltip = ({ active, payload, label }: any) => {
+interface CustomTooltipProps {
+    active?: boolean;
+    payload?: {
+        value: number | string;
+        payload: Record<string, unknown>;
+        color?: string;
+        fill?: string;
+    }[];
+    label?: string;
+}
+
+const CustomTooltip = ({ active, payload, label }: CustomTooltipProps) => {
     if (active && payload && payload.length) {
         return (
             <div className="bg-white dark:bg-gray-900 p-4 border border-gray-100 dark:border-gray-800 rounded-2xl shadow-2xl backdrop-blur-xl bg-white/90 dark:bg-gray-950/90">
                 <p className="text-[10px] font-black text-gray-400 uppercase tracking-widest mb-2">{label}</p>
-                {payload.map((p: any, i: number) => (
+                {payload.map((p, i: number) => (
                     <div key={i} className="flex items-center space-x-3 mt-1">
-                        <div className="w-2 h-2 rounded-full" style={{ backgroundColor: p.color || p.fill }} />
+                        <div className="w-2 h-2 rounded-full" style={{ backgroundColor: p.color || (p.payload as { fill?: string })?.fill }} />
                         <span className="text-sm font-black text-gray-900 dark:text-white">
                             ${Number(p.value).toLocaleString(undefined, { minimumFractionDigits: 2 })}
                         </span>
@@ -37,9 +49,9 @@ const CustomTooltip = ({ active, payload, label }: any) => {
 };
 
 export default function AnalyticsPage() {
-    const [spendingData, setSpendingData] = useState<any[]>([]);
-    const [categoryData, setCategoryData] = useState<any[]>([]);
-    const [summary, setSummary] = useState<any>({ income: 0, expense: 0 });
+    const [spendingData, setSpendingData] = useState<{ month: string; amount: number }[]>([]);
+    const [categoryData, setCategoryData] = useState<{ category: string; amount: number }[]>([]);
+    const [summary, setSummary] = useState<T.AnalyticsSummary | null>(null);
     const [loading, setLoading] = useState(true);
 
     useEffect(() => {
@@ -218,8 +230,8 @@ export default function AnalyticsPage() {
                             ) : (
                                 <ResponsiveContainer width="100%" height="100%">
                                     <BarChart data={[
-                                        { name: 'Inflow', amount: summary.income, fill: '#10b981' },
-                                        { name: 'Outflow', amount: summary.expense, fill: '#f43f5e' }
+                                        { name: 'Inflow', amount: summary?.monthly_income || 0, fill: '#10b981' },
+                                        { name: 'Outflow', amount: summary?.monthly_expense || 0, fill: '#f43f5e' }
                                     ]} margin={{ top: 20, bottom: 20 }}>
                                         <XAxis
                                             dataKey="name"
